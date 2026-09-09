@@ -6,6 +6,25 @@ from django.utils import timezone
 User = get_user_model()
 
 
+class Category(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    code = models.CharField(max_length=50, unique=True, help_text='Unique identifier code (e.g., ZEMA)')
+    description = models.TextField(blank=True)
+    icon = models.CharField(max_length=50, blank=True, help_text='Icon name for frontend (e.g., Music, Book, Guitar)')
+    is_active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='created_categories')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    
+    class Meta:
+        db_table = 'categories'
+        verbose_name_plural = 'Categories'
+        ordering = ['name']
+    
+    def __str__(self):
+        return self.name
+
+
 class Course(models.Model):
     LEVEL_CHOICES = [
         ('BEGINNER', 'Beginner'),
@@ -17,7 +36,7 @@ class Course(models.Model):
     title = models.CharField(max_length=200)
     description = models.TextField()
     level = models.CharField(max_length=15, choices=LEVEL_CHOICES)
-    category = models.CharField(max_length=100)
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='courses')
     duration_minutes = models.PositiveIntegerField(help_text='Session duration in minutes')
     price_per_session = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(0)])
     max_students_per_session = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])

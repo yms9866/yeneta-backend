@@ -142,8 +142,12 @@ REST_FRAMEWORK = {
 }
 
 # JWT Settings
+# Note: ACCESS_TOKEN_LIFETIME is overridden in CustomTokenObtainPairSerializer with role-based expiration:
+# - Students: 60 minutes
+# - Teachers: 30 minutes  
+# - Admins: 15 minutes
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
+    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),  # Default, overridden by custom serializer
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,

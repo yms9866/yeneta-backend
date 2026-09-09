@@ -9,11 +9,18 @@ from .serializers import (
     UserSerializer, StudentProfileSerializer, TeacherProfileSerializer,
     AdminProfileSerializer, StudentRegistrationSerializer, 
     TeacherRegistrationSerializer, TeacherApprovalSerializer,
-    ChangePasswordSerializer
+    ChangePasswordSerializer, CustomTokenObtainPairSerializer
 )
 from .permissions import IsAdmin, IsTeacher, IsStudent
 
 User = get_user_model()
+
+
+class CustomTokenObtainPairView(TokenObtainPairView):
+    """
+    Custom login view that returns JWT tokens with role-based expiration times.
+    """
+    serializer_class = CustomTokenObtainPairSerializer
 
 
 class StudentRegistrationView(generics.CreateAPIView):

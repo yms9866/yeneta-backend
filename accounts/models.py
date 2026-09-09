@@ -63,6 +63,14 @@ class StudentProfile(models.Model):
     emergency_contact = models.CharField(max_length=20, blank=True)
     payment_method = models.CharField(max_length=50, blank=True)
     stripe_customer_id = models.CharField(max_length=100, blank=True)
+    
+    # Bank Details (Required for receiving refunds)
+    bank_name = models.CharField(max_length=200, blank=True)
+    account_number = models.CharField(max_length=100, blank=True)
+    account_holder_name = models.CharField(max_length=200, blank=True)
+    bank_branch = models.CharField(max_length=200, blank=True)
+    bank_details_complete = models.BooleanField(default=False)
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
@@ -92,6 +100,20 @@ class TeacherProfile(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     stripe_account_id = models.CharField(max_length=100, blank=True)
     payment_setup_complete = models.BooleanField(default=False)
+    
+    # Bank Details (Required for receiving payments)
+    bank_name = models.CharField(max_length=200, blank=True)
+    account_number = models.CharField(max_length=100, blank=True)
+    account_holder_name = models.CharField(max_length=200, blank=True)
+    bank_branch = models.CharField(max_length=200, blank=True)
+    swift_code = models.CharField(max_length=50, blank=True, help_text='For international transfers')
+    bank_details_complete = models.BooleanField(default=False)
+    
+    # Registration Fee Payment
+    registration_fee_paid = models.BooleanField(default=False)
+    registration_fee_paid_at = models.DateTimeField(null=True, blank=True)
+    can_create_courses = models.BooleanField(default=False, help_text='True after approval and registration fee payment')
+    
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     
