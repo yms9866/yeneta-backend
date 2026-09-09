@@ -6,7 +6,8 @@ from .views import (
     UpdateTimeSlotView, DeleteTimeSlotView, CoursesByTeacherView,
     CourseReviewListView, CreateCourseReviewView, UpdateCourseReviewView,
     DeleteCourseReviewView, AvailableTimeSlotsView,
-    PendingCoursesView, ApproveCourseView, DeclineCourseView
+    PendingCoursesView, ApproveCourseView, DeclineCourseView,
+    CategoryListView, CreateCategoryView, CoursesByCategoryView
 )
 
 urlpatterns = [
@@ -37,4 +38,9 @@ urlpatterns = [
     path('pending/', PendingCoursesView.as_view(), name='pending_courses'),
     path('<int:course_id>/approve/', ApproveCourseView.as_view(), name='approve_course'),
     path('<int:course_id>/decline/', DeclineCourseView.as_view(), name='decline_course'),
+    
+    # Categories
+    path('categories/', CategoryListView.as_view(), name='category_list'),
+    path('categories/create/', CreateCategoryView.as_view(), name='create_category'),
+    path('categories/<str:category>/', CoursesByCategoryView.as_view(), name='courses_by_category'),
 ]

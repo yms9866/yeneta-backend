@@ -140,6 +140,10 @@ class CustomTimeSlotRequest(models.Model):
     status = models.CharField(max_length=15, choices=STATUS_CHOICES, default='PENDING')
     teacher_response = models.TextField(blank=True)
     
+    # Conflict tracking
+    teacher_has_conflicts = models.BooleanField(default=False, help_text='True if the teacher has other bookings during this time')
+    conflict_details = models.JSONField(null=True, blank=True, help_text='Details about scheduling conflicts with this time slot')
+    
     # If approved, link to created time slot
     created_time_slot = models.ForeignKey(TimeSlot, on_delete=models.SET_NULL, null=True, blank=True, related_name='custom_requests')
     

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Payment, PaymentSettings, Payout
+from .models import Payment, PaymentSettings, Payout, TeacherRegistrationFee
 
 
 class PaymentSerializer(serializers.ModelSerializer):
@@ -38,3 +38,28 @@ class CreatePaymentIntentSerializer(serializers.Serializer):
         choices=['STRIPE', 'CASH', 'BANK_TRANSFER'],
         default='STRIPE'
     )
+
+
+class TeacherRegistrationFeeSerializer(serializers.ModelSerializer):
+    teacher_name = serializers.CharField(source='teacher.full_name', read_only=True)
+    teacher_email = serializers.CharField(source='teacher.email', read_only=True)
+    
+    class Meta:
+        model = TeacherRegistrationFee
+        fields = '__all__'
+        read_only_fields = ['teacher', 'payment_date', 'created_at', 'updated_at']
+
+
+class CreateRegistrationFeeSerializer(serializers.Serializer):
+    payment_method = serializers.ChoiceField(
+        choices=['STRIPE', 'CASH', 'BANK_TRANSFER'],
+        default='STRIPE'
+    )
+
+
+class UpdateBankDetailsSerializer(serializers.Serializer):
+    bank_name = serializers.CharField(max_length=200)
+    account_number = serializers.CharField(max_length=100)
+    account_holder_name = serializers.CharField(max_length=200)
+    bank_branch = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    swift_code = serializers.CharField(max_length=50, required=False, allow_blank=True)

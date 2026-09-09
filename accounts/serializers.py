@@ -1,5 +1,7 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from datetime import timedelta
 from .models import StudentProfile, TeacherProfile, AdminProfile
 
 User = get_user_model()
@@ -140,4 +142,48 @@ class ChangePasswordSerializer(serializers.Serializer):
     def validate(self, data):
         if data['new_password'] != data['new_password_confirm']:
             raise serializers.ValidationError({'new_password': 'Passwords do not match'})
+        return data
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """
+    Custom JWT serializer with role-based token expiration times:
+    - Students: 60 minutes inactivity timeout
+    - Teachers: 30 minutes inactivity timeout
+    - Admins: 15 minutes inactivity timeout
+    """
+    
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        
+        # Add custom claims
+        token['role'] = user.role
+        token['email'] = user.email
+        token['full_name'] = user.full_name
+        
+        # Set role-based expiration time
+        if user.role == 'STUDENT':
+            # Students: 60 minutes
+            token.set_exp(lifetime=timedelta(minutes=60))
+        elif user.role == 'TEACHER':
+            # Teachers: 30 minutes
+            token.set_exp(lifetime=timedelta(minutes=30))
+        elif user.role == 'ADMIN':
+            # Admins: 15 minutes
+            token.set_exp(lifetime=timedelta(minutes=15))
+        
+        return token
+    
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        
+        # Add user info to response
+        data['user'] = {
+            'id': self.user.id,
+            'email': self.user.email,
+            'role': self.user.role,
+            'full_name': self.user.full_name,
+        }
+        
         return data

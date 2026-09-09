@@ -2,11 +2,12 @@ from rest_framework import generics, status, permissions, filters
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.utils import timezone
+from django.db.models import Count
 from django_filters.rest_framework import DjangoFilterBackend
-from .models import Course, TimeSlot, CourseReview
+from .models import Category, Course, TimeSlot, CourseReview
 from .serializers import (
-    CourseSerializer, TimeSlotSerializer, TimeSlotCreateSerializer,
-    CourseReviewSerializer
+    CategorySerializer, CourseSerializer, TimeSlotSerializer, 
+    TimeSlotCreateSerializer, CourseReviewSerializer
 )
 from accounts.permissions import IsTeacher, IsStudent, IsAdmin
 
@@ -16,7 +17,7 @@ class CourseListView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['level', 'category', 'teacher']
-    search_fields = ['title', 'description', 'category']
+    search_fields = ['title', 'description', 'category__name']
     ordering_fields = ['created_at', 'price_per_session', 'title']
     
     def get_queryset(self):
@@ -45,6 +46,19 @@ class TeacherCourseListView(generics.ListAPIView):
 class CreateCourseView(generics.CreateAPIView):
     serializer_class = CourseSerializer
     permission_classes = [IsTeacher]
+    
+    def create(self, request, *args, **kwargs):
+        # Check if teacher can create courses (registration fee paid)
+        teacher_profile = request.user.teacher_profile
+        if not teacher_profile.can_create_courses:
+            return Response({
+                'error': 'You must complete registration fee payment before creating courses',
+                'is_approved': teacher_profile.approval_status == 'APPROVED',
+                'bank_details_complete': teacher_profile.bank_details_complete,
+                'registration_fee_paid': teacher_profile.registration_fee_paid
+            }, status=status.HTTP_403_FORBIDDEN)
+        
+        return super().create(request, *args, **kwargs)
     
     def perform_create(self, serializer):
         # Course created as not approved by default, requires admin approval
@@ -317,3 +331,60 @@ class DeclineCourseView(APIView):
             'message': 'Course declined successfully',
             'course': CourseSerializer(course).data
         })
+
+
+class CategoryListView(generics.ListAPIView):
+    """Get all active categories with course counts"""
+    serializer_class = CategorySerializer
+    permission_classes = [permissions.IsAuthenticated]
+    
+    def get_queryset(self):
+        return Category.objects.filter(is_active=True).order_by('name')
+
+
+class CreateCategoryView(generics.CreateAPIView):
+    """Teachers can create new categories"""
+    serializer_class = CategorySerializer
+    permission_classes = [IsTeacher]
+    
+    def perform_create(self, serializer):
+        # Auto-generate code from name if not provided
+        name = serializer.validated_data.get('name')
+        code = serializer.validated_data.get('code')
+        
+        if not code:
+            # Generate code from name (uppercase, replace spaces with underscores)
+            code = name.upper().replace(' ', '_').replace("'", '')
+        
+        serializer.save(created_by=self.request.user, code=code)
+
+
+class CoursesByCategoryView(generics.ListAPIView):
+    """Get all courses in a specific category"""
+    serializer_class = CourseSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [filters.SearchFilter, filters.OrderingFilter]
+    search_fields = ['title', 'description']
+    ordering_fields = ['created_at', 'price_per_session', 'title']
+    
+    def get_queryset(self):
+        category_param = self.kwargs['category']
+        
+        # Try to find category by code or ID
+        try:
+            # Try as ID first
+            category_id = int(category_param)
+            category = Category.objects.get(id=category_id, is_active=True)
+        except (ValueError, Category.DoesNotExist):
+            # Try as code
+            try:
+                category = Category.objects.get(code__iexact=category_param, is_active=True)
+            except Category.DoesNotExist:
+                return Course.objects.none()
+        
+        return Course.objects.filter(
+            category=category,
+            is_active=True,
+            is_approved=True,
+            teacher__is_active=True
+        ).order_by('-created_at')

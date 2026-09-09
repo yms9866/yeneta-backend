@@ -16,7 +16,7 @@ SECRET_KEY = config('SECRET_KEY', default='django-insecure-ethiopian-orthodox-ch
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = config('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1').split(',')
+ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1,10.0.2.2').split(',')
 
 # Application definition
 INSTALLED_APPS = [
@@ -142,8 +142,12 @@ REST_FRAMEWORK = {
 }
 
 # JWT Settings
+# Note: ACCESS_TOKEN_LIFETIME is overridden in CustomTokenObtainPairSerializer with role-based expiration:
+# - Students: 60 minutes
+# - Teachers: 30 minutes  
+# - Admins: 15 minutes
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
+    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),  # Default, overridden by custom serializer
     'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,

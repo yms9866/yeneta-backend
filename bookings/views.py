@@ -12,24 +12,19 @@ from .serializers import (
     CreateCustomTimeSlotRequestSerializer, RespondCustomTimeSlotRequestSerializer
 )
 from accounts.permissions import IsStudent, IsTeacher
+from .validators import validate_no_time_conflict, validate_teacher_availability
+from utils.zoom_helper import create_zoom_meeting
 
 
 class CreateBookingView(APIView):
     permission_classes = [IsStudent]
     
     def post(self, request):
-        serializer = CreateBookingSerializer(data=request.data)
+        serializer = CreateBookingSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
-            time_slot_id = serializer.validated_data['time_slot_id']
+            # CreateBookingSerializer.validate returns a TimeSlot object under 'time_slot'
+            time_slot = serializer.validated_data['time_slot']
             notes = serializer.validated_data.get('notes', '')
-            
-            try:
-                time_slot = TimeSlot.objects.get(id=time_slot_id)
-            except TimeSlot.DoesNotExist:
-                return Response(
-                    {'error': 'Time slot not found'},
-                    status=status.HTTP_404_NOT_FOUND
-                )
             
             # Check if student already booked this slot
             existing_booking = Booking.objects.filter(
@@ -66,22 +61,22 @@ class CreateBookingView(APIView):
             
             # Determine if this is a primary booking
             is_primary = not Booking.objects.filter(time_slot=time_slot).exists()
-            
-            # Create booking
+
+            # Create booking as PENDING (payment required)
             booking = Booking.objects.create(
                 student=request.user,
                 time_slot=time_slot,
                 course=time_slot.course,
-                status='CONFIRMED',
+                status='PENDING',
                 is_primary=is_primary,
-                notes=notes,
-                confirmation_date=timezone.now()
+                notes=notes
             )
-            
+
+            # Reflect slot occupancy (PENDING counts toward availability)
             time_slot.update_status()
-            
+
             return Response({
-                'message': 'Booking created successfully',
+                'message': 'Booking created. Complete payment to confirm.',
                 'booking': BookingSerializer(booking).data
             }, status=status.HTTP_201_CREATED)
         
@@ -331,19 +326,28 @@ class CreateCustomTimeSlotRequestView(APIView):
     permission_classes = [IsStudent]
     
     def post(self, request):
-        serializer = CreateCustomTimeSlotRequestSerializer(data=request.data)
+        # Pass request context to serializer to access the current user
+        serializer = CreateCustomTimeSlotRequestSerializer(
+            data=request.data,
+            context={'request': request}
+        )
         if serializer.is_valid():
-            course_id = serializer.validated_data['course_id']
+            # Get the course object from the serializer's validated data
+            # The validate_course_id method already returns a Course object
+            course = serializer.validated_data['course_id']
             
-            try:
-                course = Course.objects.get(id=course_id, is_approved=True, is_active=True)
-            except Course.DoesNotExist:
+            # The course is already validated in the serializer, but let's double check
+            # that it's active and approved as an extra safety measure
+            if not (hasattr(course, 'is_approved') and hasattr(course, 'is_active') and 
+                   course.is_approved and course.is_active):
                 return Response(
-                    {'error': 'Course not found'},
-                    status=status.HTTP_404_NOT_FOUND
+                    {'error': 'Course is not available for booking'},
+                    status=status.HTTP_400_BAD_REQUEST
                 )
             
-            # Create the request
+            # Create the request with teacher conflict information if any
+            teacher_conflicts = serializer.validated_data.get('teacher_conflicts', {'has_conflicts': False})
+            
             custom_request = CustomTimeSlotRequest.objects.create(
                 student=request.user,
                 course=course,
@@ -351,7 +355,9 @@ class CreateCustomTimeSlotRequestView(APIView):
                 requested_start_datetime=serializer.validated_data['requested_start_datetime'],
                 requested_end_datetime=serializer.validated_data['requested_end_datetime'],
                 meeting_type=serializer.validated_data.get('meeting_type', 'ZOOM'),
-                student_message=serializer.validated_data.get('student_message', '')
+                student_message=serializer.validated_data.get('student_message', ''),
+                teacher_has_conflicts=teacher_conflicts.get('has_conflicts', False),
+                conflict_details=teacher_conflicts if teacher_conflicts.get('has_conflicts') else None
             )
             
             # TODO: Send notification to teacher
@@ -410,7 +416,11 @@ class RespondCustomTimeSlotRequestView(APIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
         
-        serializer = RespondCustomTimeSlotRequestSerializer(data=request.data)
+        # Pass request context to serializer
+        serializer = RespondCustomTimeSlotRequestSerializer(
+            data=request.data,
+            context={'request': request}
+        )
         if serializer.is_valid():
             action = serializer.validated_data['action']
             teacher_response = serializer.validated_data.get('teacher_response', '')
